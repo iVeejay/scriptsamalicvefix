@@ -1,0 +1,176 @@
+// Enhanced auto-scroll with better chat detection
+(function() {
+    // Remove existing controls if any
+    const existingControls = document.getElementById('autoScrollControls');
+    if (existingControls) existingControls.remove();
+    
+    if (window.chatAutoScrollInterval) {
+        clearInterval(window.chatAutoScrollInterval);
+        window.chatAutoScrollInterval = null;
+    }
+
+    // Create control panel
+    const controls = document.createElement('div');
+    controls.id = 'autoScrollControls';
+    controls.innerHTML = `
+        <div style="
+            position: fixed; 
+            top: 10px; 
+            right: 10px; 
+            z-index: 99999; 
+            background: #2d3748; 
+            color: white;
+            padding: 12px; 
+            border: 2px solid #4a5568; 
+            border-radius: 8px; 
+            font-family: Arial, sans-serif; 
+            font-size: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            min-width: 180px;
+        ">
+            <div style="font-weight: bold; margin-bottom: 8px; font-size: 14px;">🎯 Chat Auto-Scroll</div>
+            <div style="display: flex; gap: 5px; margin-bottom: 8px;">
+                <button id="startBtn" style="background: #48bb78; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 11px;">▶ Start</button>
+                <button id="stopBtn" style="background: #f56565; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 11px;">⏹ Stop</button>
+            </div>
+            <div id="scrollStatus" style="font-size: 10px; color: #cbd5e0;">Click Start to begin</div>
+            <div id="debugInfo" style="font-size: 9px; color: #a0aec0; margin-top: 5px;"></div>
+        </div>
+    `;
+    
+    document.body.appendChild(controls);
+
+    let scrollInterval = null;
+
+    function findChatContainer() {
+        // Try multiple selectors - ordered by likelihood
+        const selectors = [
+            '.flex-grow-1.overflow-y-scroll',
+            '.overflow-y-scroll',
+            '[style*="overflow-y"]',
+            'app-chat-tab',
+            '.box-content',
+            '.collapse.show',
+            '.action-box',
+            '.container-fluid',
+            '.res-h',
+            '.comment-box',
+            '.bg-white',
+            '.h-100'
+        ];
+
+        for (let selector of selectors) {
+            const elements = document.querySelectorAll(selector);
+            for (let element of elements) {
+                // Check if element is scrollable and has content
+                if (element.scrollHeight > element.clientHeight || 
+                    element.querySelector('.comment-box') || 
+                    element.textContent.includes('سلام')) {
+                    console.log('Found chat container:', selector, element);
+                    return element;
+                }
+            }
+        }
+
+        // Fallback: find any scrollable container
+        const allElements = document.querySelectorAll('*');
+        for (let element of allElements) {
+            if (element.scrollHeight > element.clientHeight + 100 && 
+                element.clientHeight > 200) {
+                console.log('Found scrollable container:', element);
+                return element;
+            }
+        }
+
+        return null;
+    }
+
+    function scrollChat() {
+        const chatContainer = findChatContainer();
+        const debugInfo = document.getElementById('debugInfo');
+        
+        if (chatContainer) {
+            const beforeScroll = chatContainer.scrollTop;
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            const afterScroll = chatContainer.scrollTop;
+            
+            document.getElementById('scrollStatus').textContent = 
+                `Scrolled: ${new Date().toLocaleTimeString()}`;
+            document.getElementById('scrollStatus').style.color = '#48bb78';
+            
+            debugInfo.textContent = `Scroll: ${beforeScroll} → ${afterScroll} (Height: ${chatContainer.scrollHeight})`;
+            
+            return true;
+        } else {
+            document.getElementById('scrollStatus').textContent = 'Chat container not found!';
+            document.getElementById('scrollStatus').style.color = '#f56565';
+            debugInfo.textContent = 'Searching for chat container...';
+            return false;
+        }
+    }
+
+    // Button event handlers
+    document.getElementById('startBtn').onclick = function() {
+        if (!scrollInterval) {
+            console.log('Starting auto-scroll...');
+            scrollInterval = setInterval(scrollChat, 3000);
+            scrollChat(); // Scroll immediately
+            
+            document.getElementById('scrollStatus').textContent = 'Auto-scroll running...';
+            document.getElementById('scrollStatus').style.color = '#48bb78';
+            
+            this.style.background = '#38a169';
+            document.getElementById('stopBtn').style.background = '#f56565';
+            
+            // Store in window for external access
+            window.chatAutoScrollInterval = scrollInterval;
+        }
+    };
+
+    document.getElementById('stopBtn').onclick = function() {
+        if (scrollInterval) {
+            clearInterval(scrollInterval);
+            scrollInterval = null;
+            window.chatAutoScrollInterval = null;
+            
+            document.getElementById('scrollStatus').textContent = 'Auto-scroll stopped';
+            document.getElementById('scrollStatus').style.color = '#f56565';
+            
+            document.getElementById('startBtn').style.background = '#48bb78';
+            this.style.background = '#e53e3e';
+            
+            console.log('Auto-scroll stopped');
+        }
+    };
+
+    // Auto-detect and log potential containers
+    console.log('🔍 Scanning for chat containers...');
+    const potentialContainers = document.querySelectorAll('*');
+    const scrollableContainers = [];
+    
+    potentialContainers.forEach(el => {
+        if (el.scrollHeight > el.clientHeight + 50 && el.clientHeight > 100) {
+            scrollableContainers.push({
+                element: el,
+                tag: el.tagName,
+                classes: el.className,
+                scrollHeight: el.scrollHeight,
+                clientHeight: el.clientHeight
+            });
+        }
+    });
+    
+    console.log('📋 Found scrollable containers:', scrollableContainers);
+
+    // Add global functions
+    window.startAutoScroll = function() {
+        document.getElementById('startBtn').click();
+    };
+    
+    window.stopAutoScroll = function() {
+        document.getElementById('stopBtn').click();
+    };
+
+    console.log('✅ Auto-scroll controls loaded!');
+    console.log('💡 Use startAutoScroll() or stopAutoScroll() in console to control');
+})();
